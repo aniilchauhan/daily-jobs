@@ -2,10 +2,9 @@
 name: Job B
 
 on:
-  # Schedule is off until a manual run passes. Then uncomment and remove the same schedule in the private repo.
-  # schedule:
-  #   - cron: '45 14 * * 1-5'
-  #   - cron: '45 16 * * 1-5'
+  schedule:
+    - cron: '45 14 * * 1-5'
+    - cron: '45 16 * * 1-5'
   workflow_dispatch:
 
 permissions:
