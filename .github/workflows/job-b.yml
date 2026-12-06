@@ -1,0 +1,55 @@
+# Scheduled job runner. The code lives in a private repository; logs here show only pass/fail.
+name: Job B
+
+on:
+  # Schedule is off until a manual run passes. Then uncomment and remove the same schedule in the private repo.
+  # schedule:
+  #   - cron: '45 14 * * 1-5'
+  #   - cron: '45 16 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-b
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      SENTINEL_CRON_SECRET: ${{ secrets.SENTINEL_CRON_SECRET }}
+      LOG: ${{ runner.temp }}/job.log
+    steps:
+      - name: Check configuration
+        run: |
+          for v in MONGODB_URI; do [ -n "${!v}" ] || { echo "::error::Missing secret $v"; exit 1; }; done
+      - name: Get code
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.BACKEND_REPO }}
+          token: ${{ secrets.BACKEND_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund > "$LOG" 2>&1 || { echo "install failed"; exit 1; }
+      - name: Is a run needed?
+        id: check
+        run: node --import tsx scripts/run-model-shadow.ts --check > "$LOG" 2>&1 || { echo "check failed"; exit 1; }; echo "check ok"
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.needed == 'true'
+        with:
+          python-version: '3.12'
+      - name: Install Python packages
+        if: steps.check.outputs.needed == 'true'
+        run: pip install -q numpy pandas scipy scikit-learn lightgbm > "$LOG" 2>&1 || { echo "pip failed"; exit 1; }
+      - name: Step 1
+        if: steps.check.outputs.needed == 'true'
+        run: PYTHON_PATH="$(command -v python)" node --import tsx scripts/run-model-shadow.ts > "$LOG" 2>&1 || { echo "step 1 failed"; exit 1; }; echo "step 1 ok"

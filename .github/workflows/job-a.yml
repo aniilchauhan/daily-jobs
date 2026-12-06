@@ -1,0 +1,57 @@
+# Scheduled job runner. The code lives in a private repository; logs here show only pass/fail.
+name: Job A
+
+on:
+  # Schedule is off until a manual run passes. Then uncomment and remove the same schedule in the private repo.
+  # schedule:
+  #   - cron: '45 6 * * 1-5'
+  #   - cron: '45 13 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      budget_minutes:
+        description: 'Minutes to spend'
+        required: false
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-a
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      SENTINEL_CRON_SECRET: ${{ secrets.SENTINEL_CRON_SECRET }}
+      BUDGET_MINUTES: ${{ github.event.inputs.budget_minutes || '5' }}
+      LOG: ${{ runner.temp }}/job.log
+    steps:
+      - name: Check configuration
+        run: |
+          for v in MONGODB_URI; do [ -n "${!v}" ] || { echo "::error::Missing secret $v"; exit 1; }; done
+      - name: Get code
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.BACKEND_REPO }}
+          token: ${{ secrets.BACKEND_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund > "$LOG" 2>&1 || { echo "install failed"; exit 1; }
+      - name: Step 1
+        run: |
+          case "$BUDGET_MINUTES" in (""|*[!0-9]*) BUDGET_MINUTES=5;; esac
+          [ "$BUDGET_MINUTES" -gt 10 ] && BUDGET_MINUTES=10
+          HOSTED_BUDGET_MS=$((BUDGET_MINUTES * 60000)) npm run scan:hosted > "$LOG" 2>&1 || { echo "step 1 failed"; exit 1; }
+          echo "step 1 ok"
+      - name: Step 2
+        if: always()
+        run: npm run radar:hosted > "$LOG" 2>&1 || { echo "step 2 failed"; exit 1; }; echo "step 2 ok"
