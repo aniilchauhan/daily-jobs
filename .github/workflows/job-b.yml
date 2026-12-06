@@ -23,7 +23,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
       SENTINEL_CRON_SECRET: ${{ secrets.SENTINEL_CRON_SECRET }}
-      LOG: ${{ runner.temp }}/job.log
+      LOG: /tmp/job.log
     steps:
       - name: Check configuration
         run: |

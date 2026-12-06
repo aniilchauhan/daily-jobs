@@ -29,7 +29,7 @@ jobs:
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
       SENTINEL_CRON_SECRET: ${{ secrets.SENTINEL_CRON_SECRET }}
       BUDGET_MINUTES: ${{ github.event.inputs.budget_minutes || '5' }}
-      LOG: ${{ runner.temp }}/job.log
+      LOG: /tmp/job.log
     steps:
       - name: Check configuration
         run: |
