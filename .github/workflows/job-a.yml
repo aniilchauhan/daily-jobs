@@ -22,7 +22,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
@@ -46,6 +46,7 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund > "$LOG" 2>&1 || { echo "install failed"; exit 1; }
       - name: Step 1
+        timeout-minutes: 18
         run: |
           case "$BUDGET_MINUTES" in (""|*[!0-9]*) BUDGET_MINUTES=5;; esac
           [ "$BUDGET_MINUTES" -gt 10 ] && BUDGET_MINUTES=10
@@ -53,4 +54,5 @@ jobs:
           echo "step 1 ok"
       - name: Step 2
         if: always()
+        timeout-minutes: 5
         run: npm run radar:hosted > "$LOG" 2>&1 || { echo "step 2 failed"; exit 1; }; echo "step 2 ok"
